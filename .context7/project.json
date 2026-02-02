@@ -1,0 +1,139 @@
+{
+  "projectName": "URL Shortener with Analytics",
+  "projectDescription": "High-performance URL shortening service with real-time analytics tracking (clicks, referrer, device type)",
+  "version": "1.0.0",
+  "lastUpdated": "2026-01-27",
+
+  "stack": {
+    "frontend": "Next.js 15 (App Router) + TypeScript + Tailwind CSS",
+    "backend": "Next.js API Routes + Edge Runtime (Vercel Middleware)",
+    "database": "Supabase (PostgreSQL)",
+    "cache": "Upstash Redis",
+    "deployment": "Vercel (Primary) + Cloudflare Workers (Future Edge)",
+    "analytics": "Custom (Clicks table + Materialized views)",
+    "authentication": "Supabase Auth (JWT-based)",
+    "monitoring": "Vercel Analytics + Sentry"
+  },
+
+  "architecturePatterns": [
+    "Cache-First (Redis before DB)",
+    "Edge Middleware for Redirects",
+    "Fire-and-Forget Analytics",
+    "Batch Processing (Analytics flush every 10s/1000 events)",
+    "Server Components by Default",
+    "Materialized Views for Dashboard"
+  ],
+
+  "performanceTargets": {
+    "redirectLatency": {
+      "p50Ms": 10,
+      "p95Ms": 50,
+      "p99Ms": 100,
+      "cacheHitRatioTarget": 0.95
+    },
+    "analyticsLatency": {
+      "p95Ms": 5,
+      "nonBlocking": true,
+      "batchSize": 1000,
+      "flushIntervalSeconds": 10
+    },
+    "throughput": {
+      "peakRps": 10000,
+      "concurrentUsers": 5000,
+      "dbConnections": 50
+    },
+    "sla": {
+      "uptimeTarget": 0.999,
+      "mttcHours": 1,
+      "mttrHours": 4
+    }
+  },
+
+  "securityConstraints": {
+    "sqlInjectionPrevention": "MANDATORY - Parameterized queries only",
+    "bruteForceProtection": "Rate limiting: 100 req/min per IP",
+    "inputValidation": {
+      "slugRegex": "^[a-zA-Z0-9_-]{1,20}$",
+      "urlValidation": "Must be valid HTTP(S) URL"
+    },
+    "gdprCompliance": {
+      "ipAnonymizationDays": 7,
+      "dataRetentionMonths": 12,
+      "rightToBeForgettenSupported": true
+    }
+  },
+
+  "dataModel": {
+    "tables": [
+      {
+        "name": "urls",
+        "purpose": "Core redirect mapping (slug → original_url)",
+        "keyFields": ["slug", "original_url", "created_by", "created_at"],
+        "primaryIndex": "idx_urls_slug_active",
+        "accessPattern": "95% reads, optimized for <50ms latency",
+        "caching": "Redis TTL 5 minutes"
+      },
+      {
+        "name": "clicks",
+        "purpose": "Immutable audit log of all redirects",
+        "keyFields": ["url_id", "referrer", "device_type", "clicked_at"],
+        "primaryIndex": "idx_clicks_url_id_clicked_at",
+        "accessPattern": "Batch writes (1000 items/10s), reads for aggregation",
+        "partitioning": "By month for easy retention"
+      },
+      {
+        "name": "url_stats",
+        "purpose": "Materialized view for fast dashboard queries",
+        "type": "MATERIALIZED VIEW",
+        "refreshFrequency": "Hourly via pg_cron",
+        "caching": "Application cache TTL 1 hour"
+      }
+    ]
+  },
+
+  "codeOrganization": {
+    "appDirectory": "src/app/",
+    "middleware": "src/app/middleware.ts",
+    "libraryLogic": "src/lib/",
+    "keyComponents": [
+      "src/lib/redirect.ts - Core redirect + analytics logic",
+      "src/app/api/urls/ - URL CRUD operations",
+      "src/app/api/analytics/ - Analytics querying",
+      "src/components/server/ - Server Components (dashboards)",
+      "src/components/client/ - Client Components (forms, interactions)"
+    ],
+    "testDirectory": "tests/",
+    "testOrganization": ["unit/", "integration/", "e2e/"]
+  },
+
+  "constitutionVersion": "1.0.0",
+  "constitutionCheckpoints": [
+    "Code Quality Standards (linting, complexity <10, documentation)",
+    "Test-First Development (coverage ≥85%, TDD workflow)",
+    "UX Consistency (standardized responses, error handling)",
+    "Performance Requirements (latency targets, throughput, caching)"
+  ],
+
+  "team": {
+    "role": "Senior Solutions Architect",
+    "expertise": "Next.js + Cloud Native",
+    "responsibilities": [
+      "Architecture decisions",
+      "Performance optimization",
+      "Security compliance",
+      "Code review guidance"
+    ]
+  },
+
+  "deploymentStrategy": {
+    "primary": "Vercel Edge Runtime + Functions",
+    "caching": "Vercel KV (Redis alternative) or Upstash Redis",
+    "database": "Supabase (multi-region HA ready)",
+    "regions": ["us-east", "eu-west", "ap-southeast"],
+    "autoScaling": true,
+    "maxConcurrency": 10000
+  },
+
+  "criticality": "HIGH",
+  "notes": "This is a user-facing service with strict latency requirements. Every architectural decision must prioritize performance without sacrificing security or code quality."
+}
